@@ -68,7 +68,9 @@ function render() {
     document.title = 'Deal Hound — Black Friday, checked';
     app.innerHTML = list(deals, filterDeals(state), state, categories, stores);
     const form = app.querySelector('#controls');
-    form.addEventListener('input', () => {
+    // Apply the current filter state: write it to the hash, then re-render
+    // only the stats, count and grid so the search box keeps focus.
+    const applyFilters = () => {
       const data = new FormData(form);
       const next = {
         q: String(data.get('q') || ''),
@@ -78,7 +80,6 @@ function render() {
         sort: String(data.get('sort') || 'discount'),
       };
       writeState(next);
-      // Re-render only the stats, count and grid so the search box keeps focus.
       const shown = filterDeals(next);
       const stats = app.querySelector('.stats');
       const count = app.querySelector('.count');
@@ -88,6 +89,18 @@ function render() {
       stats.replaceWith(fresh.querySelector('.stats'));
       count.replaceWith(fresh.querySelector('.count'));
       grid.replaceWith(fresh.querySelector('.grid, .empty'));
+    };
+    // Debounce typing in the search box (150 ms) so a fast typist does not
+    // re-filter and rewrite the hash on every keystroke; select changes
+    // still apply immediately.
+    let searchTimer = null;
+    form.addEventListener('input', (e) => {
+      if (e.target && e.target.name === 'q') {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(applyFilters, 150);
+        return;
+      }
+      applyFilters();
     });
     form.addEventListener('submit', (e) => e.preventDefault());
   }
